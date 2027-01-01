@@ -4,11 +4,7 @@ import { useRef, useState, useEffect } from 'react';
 import Image from 'next/image';
 import { motion, useInView } from 'framer-motion';
 import toast from 'react-hot-toast';
-import { SmartCaptcha } from '@yandex/smart-captcha';
-import { env } from '@/config/env';
 import styles from './Contact.module.css';
-
-const CAPTCHA_SITE_KEY = env.yandexCaptchaSiteKey;
 
 const MAX_NAME_LENGTH = 50;
 const MAX_EMAIL_LENGTH = 100;
@@ -21,8 +17,8 @@ const DRAFT_EXPIRY_TIME = 12 * 60 * 60 * 1000; // 12 hours in milliseconds
 // Name: letters, numbers, spaces, and allowed special characters (- _ ')
 const sanitizeName = (val: string) => val.replace(/[^a-zA-Zа-яА-ЯёЁ0-9\s\-_']/g, '');
 
-// Email: allowed email characters (latin, digits, @ . _ - +)
-const sanitizeEmail = (val: string) => val.replace(/[^a-zA-Z0-9@._+-]/g, '');
+// Email or Telegram: allowed characters (latin, digits, @ . _ - + : /)
+const sanitizeEmail = (val: string) => val.replace(/[^a-zA-Z0-9@._+\-:/]/g, '');
 
 // Message: strip control characters
 const sanitizeMessage = (val: string) => val.replace(/[\x00-\x09\x0B\x0C\x0E-\x1F\x7F]/g, '');
@@ -40,11 +36,20 @@ type FormErrors = {
   name?: string;
   email?: string;
   message?: string;
-  captcha?: string;
 };
 
 const validateEmail = (email: string) =>
   /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email.trim());
+
+const validateTelegram = (value: string) => {
+  const trimmed = value.trim();
+  return (
+    /^@[a-zA-Z0-9_]{5,32}$/.test(trimmed) ||
+    /^(https?:\/\/)?t\.me\/[a-zA-Z0-9_]{5,32}\/?$/.test(trimmed)
+  );
+};
+
+const validateContact = (value: string) => validateEmail(value) || validateTelegram(value);
 
 export default function Contact() {
   const ref = useRef(null);
@@ -52,8 +57,6 @@ export default function Contact() {
 
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
   const [errors, setErrors] = useState<FormErrors>({});
-  const [captchaToken, setCaptchaToken] = useState('');
-  const [resetCaptchaKey, setResetCaptchaKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Restore draft from localStorage (if non-expired <= 12h)
@@ -105,9 +108,9 @@ export default function Contact() {
     // Dynamic field validation and error clearing on input change
     if (fieldKey === 'email') {
       if (!cleanedValue.trim()) {
-        setErrors((prev) => ({ ...prev, email: 'Введите email адрес' }));
-      } else if (!validateEmail(cleanedValue)) {
-        setErrors((prev) => ({ ...prev, email: 'Некорректный формат email' }));
+        setErrors((prev) => ({ ...prev, email: 'Введите email или Telegram (@username)' }));
+      } else if (!validateContact(cleanedValue)) {
+        setErrors((prev) => ({ ...prev, email: 'Некорректный формат email или Telegram' }));
       } else {
         setErrors((prev) => ({ ...prev, email: undefined }));
       }
@@ -136,16 +139,14 @@ export default function Contact() {
 
   // Check form completeness and validity for submit button state
   const isNameValid = formData.name.trim().length >= 2;
-  const isEmailValid = validateEmail(formData.email);
+  const isEmailValid = validateContact(formData.email);
   const isMessageValid = formData.message.trim().length >= MIN_MESSAGE_LENGTH;
-  const isCaptchaValid = Boolean(!CAPTCHA_SITE_KEY || captchaToken);
-  const hasNoClientErrors = !errors.name && !errors.email && !errors.message && !errors.captcha;
+  const hasNoClientErrors = !errors.name && !errors.email && !errors.message;
 
   const isSubmitDisabled =
     !isNameValid ||
     !isEmailValid ||
     !isMessageValid ||
-    !isCaptchaValid ||
     !hasNoClientErrors ||
     isSubmitting;
 
@@ -164,9 +165,9 @@ export default function Contact() {
     }
 
     if (!trimmedEmail) {
-      newErrors.email = 'Пожалуйста, введите email адрес';
-    } else if (!validateEmail(trimmedEmail)) {
-      newErrors.email = 'Некорректный формат email';
+      newErrors.email = 'Пожалуйста, введите email или Telegram';
+    } else if (!validateContact(trimmedEmail)) {
+      newErrors.email = 'Некорректный формат email или Telegram (@username)';
     }
 
     if (!trimmedMessage) {
@@ -175,32 +176,19 @@ export default function Contact() {
       newErrors.message = `Сообщение должно содержать минимум ${MIN_MESSAGE_LENGTH} символов`;
     }
 
-    if (CAPTCHA_SITE_KEY && !captchaToken) {
-      newErrors.captcha = 'Пройдите проверку Яндекс SmartCaptcha перед отправкой';
-    }
-
     setErrors(newErrors);
 
     const hasInputErrors = Boolean(newErrors.name || newErrors.email || newErrors.message);
-    const hasCaptchaError = Boolean(newErrors.captcha);
 
     if (hasInputErrors) {
       toast.error('Заполните все обязательные поля формы');
       return;
     }
 
-    if (hasCaptchaError) {
-      toast.error('Пройдите проверку капчи перед отправкой');
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
-      const baseUrl = env.apiUrl.replace(/\/$/, '');
-      const endpoint = `${baseUrl}/api/messages/new`;
-
-      const response = await fetch(endpoint, {
+      const response = await fetch('/api/contact', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -209,7 +197,6 @@ export default function Contact() {
           name: trimmedName,
           email: trimmedEmail,
           message: trimmedMessage,
-          captchaToken: captchaToken || undefined,
         }),
       });
 
@@ -220,10 +207,8 @@ export default function Contact() {
       // Success toast notification
       toast.success('Сообщение успешно отправлено!');
 
-      // Reset form fields, clear draft, and reset captcha
+      // Reset form fields and clear draft
       setFormData({ name: '', email: '', message: '' });
-      setCaptchaToken('');
-      setResetCaptchaKey((prev) => prev + 1);
       localStorage.removeItem(DRAFT_STORAGE_KEY);
     } catch (err) {
       console.error('Failed to submit message to API:', err);
@@ -247,7 +232,7 @@ export default function Contact() {
           variants={fadeUp}
         >
           <h2 className={styles.title}>Обратная связь</h2>
-          <p className={styles.subtitle}>Напишите — отвечу в течение дня.</p>
+          <p className={styles.subtitle}>Напишите — отвечу в течение года</p>
         </motion.div>
 
         {/* Feedback content grid */}
@@ -279,17 +264,17 @@ export default function Contact() {
               </div>
 
               <div className={styles.field}>
-                <label className={styles.label} htmlFor="contact-email">Email</label>
+                <label className={styles.label} htmlFor="contact-email">Email или Telegram</label>
                 <input
                   id="contact-email"
-                  type="email"
+                  type="text"
                   name="email"
                   autoComplete="email"
                   value={formData.email}
                   onChange={handleInputChange}
                   maxLength={MAX_EMAIL_LENGTH}
                   className={`${styles.input} ${errors.email ? styles.inputError : ''}`}
-                  placeholder="email@example.com"
+                  placeholder="email@example.com или @username"
                 />
                 {errors.email && <span className={styles.errorText}>{errors.email}</span>}
               </div>
@@ -314,27 +299,6 @@ export default function Contact() {
                 {errors.message && <span className={styles.errorText}>{errors.message}</span>}
               </div>
 
-              {/* Official Yandex SmartCaptcha React component */}
-              {CAPTCHA_SITE_KEY ? (
-                <div className={styles.turnstileContainer}>
-                  <SmartCaptcha
-                    key={resetCaptchaKey}
-                    sitekey={CAPTCHA_SITE_KEY}
-                    onSuccess={(token) => {
-                      setCaptchaToken(token);
-                      setErrors((prev) => ({ ...prev, captcha: undefined }));
-                    }}
-                    onTokenExpired={() => setCaptchaToken('')}
-                    onNetworkError={() => {
-                      setCaptchaToken('');
-                      setErrors((prev) => ({ ...prev, captcha: 'Ошибка капчи Яндекс SmartCaptcha' }));
-                    }}
-                    theme="light"
-                  />
-                </div>
-              ) : null}
-              {errors.captcha && <span className={styles.errorText}>{errors.captcha}</span>}
-
               <button
                 type="submit"
                 disabled={isSubmitDisabled}
@@ -355,10 +319,9 @@ export default function Contact() {
           >
             <div className={styles.avatarCard}>
               <Image
-                src="/images/contact-avatar.png"
+                src="/images/contact-avatar.webp"
                 alt="Михаил — Контакты"
                 fill
-                unoptimized
                 className={styles.avatarImage}
               />
             </div>
