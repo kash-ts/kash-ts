@@ -15,19 +15,6 @@ const fadeUp = {
 export default function Home() {
   return (
     <section id="home" className={styles.home}>
-
-      {/* Background layer with avatar */}
-      <div className={styles.avatarBg}>
-        <Image
-          src="/images/hero-avatar.png"
-          alt="Михаил — AI Аватар"
-          fill
-          priority
-          unoptimized
-          className={styles.avatarImage}
-        />
-      </div>
-
       {/* Hero section content */}
       <div className={`container ${styles.inner}`}>
         {/* Text content */}
@@ -49,9 +36,7 @@ export default function Home() {
             custom={0.2}
             variants={fadeUp}
           >
-            Разработчик npm-библиотек, автоматизаций, сайтов и чат-ботов с опытом
-            более 4 лет. Чат-боты для платформ: Telegram (mini app) и Discord.
-            Также уверенное владение Figma и Blender.
+            Разработчик npm-библиотек, сайтов и чат-ботов. С недавних пор начал изучать cpp и спортивное программирование. Цель по жизни получить диплом ВсОШ или перечня + БВИ
           </motion.p>
 
           <motion.div
@@ -66,6 +51,23 @@ export default function Home() {
             </a>
           </motion.div>
         </div>
+
+        {/* Centered avatar below text */}
+        <motion.div
+          className={styles.avatarBg}
+          initial="hidden"
+          animate="show"
+          custom={0.35}
+          variants={fadeUp}
+        >
+          <Image
+            src="/images/hero-avatar.webp"
+            alt="Михаил — AI Аватар"
+            fill
+            priority
+            className={styles.avatarImage}
+          />
+        </motion.div>
       </div>
     </section>
   );
