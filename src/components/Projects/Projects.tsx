@@ -4,7 +4,6 @@ import { useRef, useState, useEffect } from 'react';
 import Image from 'next/image';
 import { motion, useInView } from 'framer-motion';
 import { FiArrowRight, FiStar, FiDownload } from 'react-icons/fi';
-import { env } from '@/config/env';
 import styles from './Projects.module.css';
 
 // Project data interface
@@ -16,6 +15,7 @@ interface Project {
   tags: string[];
   image: string;
   isNpm?: boolean;
+  npmPackage?: string;
   github?: string;
   link?: string;
 }
@@ -25,7 +25,23 @@ interface ProjectStats {
   downloads?: number | string;
 }
 
-// Portfolio projects list matching API paths
+interface CachedStats {
+  timestamp: number;
+  data: Record<string, ProjectStats>;
+}
+
+const STATS_CACHE_KEY = 'portfolio_project_stats_v1';
+const STATS_CACHE_TTL_MS = 30 * 60 * 1000;
+
+function getGithubRepo(project: Project): string {
+  if (project.github) {
+    const match = project.github.match(/github\.com\/([^/]+\/[^/]+)/);
+    if (match) return match[1].replace(/\.git$/, '');
+  }
+  return project.id;
+}
+
+// Portfolio projects list
 const projectsData: Project[] = [
   {
     id: 'kash-ts/alerts-SDK',
@@ -34,31 +50,10 @@ const projectsData: Project[] = [
     description:
       'Библиотека для интеграции с DonationAlerts API. Она предоставляет полный набор инструментов для авторизации, управления пользовательскими токенами, получения данных учетной записи и обработки других взаимодействий.',
     tags: ['TypeScript', 'NPM'],
-    image: '/images/project/alerts-SDK.png',
+    image: '/images/project/donationalerts-sdk.webp',
     isNpm: true,
-    github: 'https://github.com/kash-ts/alerts-SDK',
-  },
-  {
-    id: 'kash-ts/atb-currency-bot',
-    title: 'Отслеживание курса АТБ',
-    category: 'Telegram Bot',
-    description:
-      'Telegram-бот для отслеживания курсов валют (USD, EUR, CNY) с сайта АТБ (Азиатско-Тихоокеанский банк). Бот сохраняет курсы в локальную базу данных (SQLite) и каждый час отправляет пользователю уведомления об их изменении.',
-    tags: ['Python', 'SQLite', 'Telegram'],
-    image: '/images/project-2.png',
-    isNpm: false,
-    github: 'https://github.com/kash-ts/atb-currency-bot',
-  },
-  {
-    id: 'kash-ts/schedule-in-notifications',
-    title: 'Schedule Notifications',
-    category: 'Android App',
-    description:
-      'Простое Android-приложение, написанное на Kotlin, для удобного отображения пользовательского расписания занятий и текущих задач в постоянных системных уведомлениях (Foreground Service Notification).',
-    tags: ['Kotlin', 'Android'],
-    image: '/images/project-3.png',
-    isNpm: false,
-    github: 'https://github.com/kash-ts/schedule-in-notifications',
+    npmPackage: 'donationalerts-sdk',
+    github: 'https://github.com/kash-ts/donationalerts-sdk',
   },
 ];
 
@@ -87,37 +82,72 @@ export default function Projects() {
 
   useEffect(() => {
     const fetchAllProjectStats = async () => {
+      try {
+        const cachedRaw = localStorage.getItem(STATS_CACHE_KEY);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw) as CachedStats;
+          if (Date.now() - cached.timestamp < STATS_CACHE_TTL_MS && cached.data) {
+            setStatsMap(cached.data);
+            return;
+          }
+        }
+      } catch {
+        // Ignore invalid cache
+      }
+
       const newStatsMap: Record<string, ProjectStats> = {};
 
       await Promise.all(
         projectsData.map(async (project) => {
+          const stats: ProjectStats = {};
+          const repo = getGithubRepo(project);
+
+          // Fetch GitHub stars directly from public GitHub API
           try {
-            const baseUrl = env.apiUrl.replace(/\/$/, '');
-            const queryParam = project.isNpm ? '?npm=true' : '';
-            const endpoint = `${baseUrl}/api/project/${project.id}${queryParam}`;
-
-            const response = await fetch(endpoint);
-            if (!response.ok) {
-              newStatsMap[project.id] = { stars: '???' };
-              return;
+            const ghRes = await fetch(`https://api.github.com/repos/${repo}`);
+            if (ghRes.ok) {
+              const ghData = await ghRes.json();
+              stats.stars = typeof ghData.stargazers_count === 'number' ? ghData.stargazers_count : '???';
+            } else {
+              stats.stars = '???';
             }
-
-            const data = await response.json();
-            const stars = data.stars ?? data.stargazers_count ?? data.starCount;
-            const downloads = data.downloads ?? data.downloadCount ?? data.downloadsCount;
-
-            newStatsMap[project.id] = {
-              stars: stars !== undefined && stars !== null ? stars : '???',
-              downloads: downloads !== undefined && downloads !== null && downloads !== 0 ? downloads : undefined,
-            };
           } catch (err) {
-            console.error(`Failed to fetch stats for ${project.id}:`, err);
-            newStatsMap[project.id] = { stars: '???' };
+            console.error(`Failed to fetch GitHub stars for ${repo}:`, err);
+            stats.stars = '???';
           }
+
+          // Fetch npm downloads directly from public npm API
+          if (project.isNpm && project.npmPackage) {
+            try {
+              const npmRes = await fetch(
+                `https://api.npmjs.org/downloads/point/last-month/${encodeURIComponent(project.npmPackage)}`
+              );
+              if (npmRes.ok) {
+                const npmData = await npmRes.json();
+                stats.downloads = typeof npmData.downloads === 'number' ? npmData.downloads : 0;
+              } else if (npmRes.status === 404) {
+                stats.downloads = 0;
+              } else {
+                stats.downloads = '???';
+              }
+            } catch (err) {
+              console.error(`Failed to fetch npm downloads for ${project.npmPackage}:`, err);
+              stats.downloads = '???';
+            }
+          }
+
+          newStatsMap[project.id] = stats;
         })
       );
 
       setStatsMap(newStatsMap);
+
+      try {
+        const cacheEntry: CachedStats = { timestamp: Date.now(), data: newStatsMap };
+        localStorage.setItem(STATS_CACHE_KEY, JSON.stringify(cacheEntry));
+      } catch {
+        // Ignore storage quota errors
+      }
     };
 
     fetchAllProjectStats();
@@ -163,7 +193,6 @@ export default function Projects() {
                     src={project.image}
                     alt={project.title}
                     fill
-                    unoptimized
                     className={styles.projectImage}
                   />
                 </div>
