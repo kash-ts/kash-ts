@@ -4,10 +4,9 @@ import ToastProvider from '@/components/Providers/ToastProvider';
 import YandexMetrika from '@/components/Analytics/YandexMetrika';
 import './globals.css';
 
-// Load Inter font with cyrillic and latin subsets
+// Load Inter variable font with cyrillic and latin subsets
 const inter = Inter({
   subsets: ['latin', 'cyrillic'],
-  weight: ['300', '400', '500', '600', '700', '800', '900'],
   display: 'swap',
   variable: '--font-inter',
 });
