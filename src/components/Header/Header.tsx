@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { FiGithub, FiMail } from 'react-icons/fi';
-import { MdOutlineMonetizationOn } from 'react-icons/md';
+import { FiGithub } from 'react-icons/fi';
+import { TbBrandTelegram } from 'react-icons/tb';
 import { SOCIAL_LINKS } from '@/config/social';
 import styles from './Header.module.css';
 
@@ -11,7 +11,6 @@ import styles from './Header.module.css';
 const navLinks = [
   { href: '#home', label: 'Главная' },
   { href: '#about', label: 'О себе' },
-  { href: '#skills', label: 'Стек' },
   { href: '#works', label: 'Проекты' },
   { href: '#contact', label: 'Контакты' },
 ];
@@ -100,20 +99,13 @@ export default function Header({ activeSection }: HeaderProps) {
             <FiGithub size={20} />
           </a>
           <a
-            href={SOCIAL_LINKS.donations}
+            href={SOCIAL_LINKS.telegram}
             target="_blank"
             rel="noopener noreferrer"
             className={styles.socialLink}
-            aria-label="Поддержать (DonationAlerts)"
+            aria-label="Telegram"
           >
-            <MdOutlineMonetizationOn size={24} />
-          </a>
-          <a
-            href={`mailto:${SOCIAL_LINKS.email}`}
-            className={styles.socialLink}
-            aria-label="Send email"
-          >
-            <FiMail size={20} />
+            <TbBrandTelegram size={22} />
           </a>
         </div>
 
@@ -149,11 +141,8 @@ export default function Header({ activeSection }: HeaderProps) {
           <a href={SOCIAL_LINKS.github} target="_blank" rel="noopener noreferrer" aria-label="GitHub">
             <FiGithub size={22} />
           </a>
-          <a href={SOCIAL_LINKS.donations} target="_blank" rel="noopener noreferrer" aria-label="Поддержать (DonationAlerts)">
-            <MdOutlineMonetizationOn size={26} />
-          </a>
-          <a href={`mailto:${SOCIAL_LINKS.email}`} aria-label="Email">
-            <FiMail size={22} />
+          <a href={SOCIAL_LINKS.telegram} target="_blank" rel="noopener noreferrer" aria-label="Telegram">
+            <TbBrandTelegram size={24} />
           </a>
         </div>
       </div>
