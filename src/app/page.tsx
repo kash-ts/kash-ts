@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import Header from '@/components/Header/Header';
 import Hero from '@/components/Home/Home';
 import About from '@/components/About/About';
-import TechStack from '@/components/TechStack/TechStack';
 import Projects from '@/components/Projects/Projects';
 import Contact from '@/components/Contact/Contact';
 import FullpageWrapper from '@/components/Fullpage/FullpageWrapper';
@@ -15,7 +14,7 @@ export default function Home() {
 
   // Track section visibility using IntersectionObserver
   useEffect(() => {
-    const sectionIds = ['home', 'about', 'skills', 'works', 'contact'];
+    const sectionIds = ['home', 'about', 'works', 'contact'];
     const container = document.getElementById('fullpage-container');
     const sections = sectionIds
       .map((id) => document.getElementById(id))
@@ -48,7 +47,6 @@ export default function Home() {
       <FullpageWrapper>
         <Hero />
         <About />
-        <TechStack />
         <Projects />
         <Contact />
       </FullpageWrapper>
