@@ -1,8 +1,8 @@
 'use client';
 
+import Image from 'next/image';
 import { motion, useInView } from 'framer-motion';
 import { useRef } from 'react';
-import { FiMapPin } from 'react-icons/fi';
 import styles from './About.module.css';
 
 export default function About() {
@@ -12,38 +12,51 @@ export default function About() {
   return (
     <section id="about" className={styles.about} ref={ref}>
       <div className={`container ${styles.inner}`}>
+        <div className={styles.grid}>
+          {/* Left: About section card */}
+          <motion.div
+            className={styles.card}
+            initial={{ opacity: 0, y: 30 }}
+            animate={isInView ? { opacity: 1, y: 0 } : {}}
+            transition={{ duration: 0.5, ease: 'easeOut' }}
+          >
+            <h2 className={styles.title}>Обо мне</h2>
 
-        {/* About section card */}
-        <motion.div
-          className={styles.card}
-          initial={{ opacity: 0, y: 30 }}
-          animate={isInView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.5, ease: 'easeOut' }}
-        >
-          <h2 className={styles.title}>Обо мне</h2>
+            <p className={styles.text}>
+              В программировании варюсь примерно 4 года. За это время сделал немало проектов, но половина из них давно утеряна. Основной стек — TypeScript (JavaScript), но сейчас изучаю C++ и подумываю о Rust. На данный момент решил уйти в спортивное программирование — ну а чё, модно же.
+            </p>
+            <p className={styles.text}>
+              Из активных проектов: kamish-os (идея проекта взята у newfpv/YaJarvis), ну и всё. Если есть идеи — пишите, с радостью рассмотрю все.
+            </p>
 
-          <p className={styles.text}>
-            Более 4 лет занимаюсь Fullstack-разработкой, проектированием автоматизаций и созданием собственного Open-Source инструментария.
-          </p>
-          <p className={styles.text}>
-            Специализируюсь на веб-приложениях на React/Next.js и TypeScript, а также на серверной логике и архитектуре БД (PostgreSQL, MongoDB). Отдельное направление работы — экосистема Telegram (включая Telegram Mini Apps), Discord-боты и публикация готовых npm-библиотек.
-          </p>
-
-          <div className={styles.highlights}>
-
-            <div className={styles.highlight}>
-              <span className={styles.highlightIcon}>
-                <FiMapPin size={18} />
-              </span>
-              <div>
-                <strong>Местоположение</strong>
-                <p>Удалённо / Весь мир</p>
+            <div className={styles.highlights}>
+              <div className={styles.highlight}>
+                <div>
+                  <strong>Местоположение</strong>
+                  <p>Россия / Хабаровский край</p>
+                </div>
               </div>
             </div>
-          </div>
+          </motion.div>
 
-        </motion.div>
-
+          {/* Right: Beanbag avatar */}
+          <motion.div
+            className={styles.avatarContainer}
+            initial={{ opacity: 0, x: 30 }}
+            animate={isInView ? { opacity: 1, x: 0 } : {}}
+            transition={{ duration: 0.55, delay: 0.1, ease: 'easeOut' }}
+          >
+            <div className={styles.avatarCard}>
+              <Image
+                src="/images/about-avatar.webp"
+                alt="3D-аватар разработчика на пуфике с ноутбуком"
+                fill
+                className={styles.avatarImage}
+                priority
+              />
+            </div>
+          </motion.div>
+        </div>
       </div>
     </section>
   );
