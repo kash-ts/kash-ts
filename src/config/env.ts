@@ -8,12 +8,10 @@ function cleanValue(val: string | undefined): string {
 }
 
 const siteUrl = cleanValue(process.env.NEXT_PUBLIC_SITE_URL);
-const apiUrl = cleanValue(process.env.NEXT_PUBLIC_API_URL);
 const yandexMetrikaId = cleanValue(process.env.NEXT_PUBLIC_YANDEX_METRIKA_ID);
 
 const missingVars: string[] = [];
 if (!siteUrl) missingVars.push('NEXT_PUBLIC_SITE_URL');
-if (!apiUrl) missingVars.push('NEXT_PUBLIC_API_URL');
 
 if (missingVars.length > 0) {
   throw new Error(
@@ -25,6 +23,5 @@ if (missingVars.length > 0) {
 
 export const env = {
   siteUrl,
-  apiUrl,
   yandexMetrikaId,
 } as const;
