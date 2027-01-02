@@ -75,6 +75,7 @@
 
 /* ---- Left: card (form) ---- */
 .card {
+  align-self: center;
   border: 1px solid rgba(71, 85, 105, 0.12);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
