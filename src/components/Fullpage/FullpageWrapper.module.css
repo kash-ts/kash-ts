@@ -69,3 +69,13 @@
     overflow-y: visible;
   }
 }
+
+/* Disable Framer Motion entrance animations on mobile */
+@media (max-width: 768px) {
+  .sectionContent [style*='opacity'],
+  .sectionContent [style*='transform'] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}

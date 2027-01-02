@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useRef, useState } from 'react';
+import { motion, MotionConfig } from 'framer-motion';
 import styles from './FullpageWrapper.module.css';
 
 interface FullpageWrapperProps {
@@ -22,6 +22,16 @@ const sectionVariant = {
 
 export default function FullpageWrapper({ children }: FullpageWrapperProps) {
   const isScrollingRef = useRef(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  // Track mobile/short viewport to render plain page without reveal animations
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 768px)');
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
 
   // Sync section state in URL hash on scroll & handle direct hash navigation
   useEffect(() => {
@@ -185,31 +195,91 @@ export default function FullpageWrapper({ children }: FullpageWrapperProps) {
       }
     };
 
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+
+      // Normal page scroll on mobile or short viewports
+      if (window.innerWidth <= 768 || window.innerHeight < 650) {
+        return;
+      }
+
+      // Preserve arrow keys inside form fields and editable elements
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('textarea, input, select, [contenteditable="true"]')) {
+        return;
+      }
+
+      const sections = Array.from(container.children) as HTMLElement[];
+      if (sections.length === 0) return;
+
+      const sectionHeight = container.clientHeight;
+      if (sectionHeight <= 0) return;
+
+      const currentIndex = Math.round(container.scrollTop / sectionHeight);
+      const currentSection = sections[currentIndex];
+      const direction = e.key === 'ArrowDown' ? 1 : -1;
+
+      if (currentSection && currentSection.scrollHeight > currentSection.clientHeight + 20) {
+        const atTop = currentSection.scrollTop <= 5;
+        const atBottom =
+          currentSection.scrollTop + currentSection.clientHeight >= currentSection.scrollHeight - 5;
+
+        if ((direction > 0 && !atBottom) || (direction < 0 && !atTop)) {
+          return;
+        }
+      }
+
+      const nextIndex = currentIndex + direction;
+      if (nextIndex < 0 || nextIndex >= sections.length) return;
+
+      e.preventDefault();
+      if (isScrollingRef.current) return;
+
+      isScrollingRef.current = true;
+      container.scrollTo({
+        top: nextIndex * sectionHeight,
+        behavior: 'smooth',
+      });
+
+      setTimeout(() => {
+        isScrollingRef.current = false;
+      }, 700);
+    };
+
     container.addEventListener('wheel', handleWheel, { passive: false });
+    window.addEventListener('keydown', handleKeyDown);
 
     return () => {
       container.removeEventListener('wheel', handleWheel);
+      window.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
 
   return (
-    <div className={styles.fullpageContainer} id="fullpage-container">
-      {React.Children.map(children, (child) => {
-        if (!React.isValidElement(child)) return child;
-        return (
-          <div className={styles.section}>
-            <motion.div
-              className={styles.sectionContent}
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ amount: 0.3 }}
-              variants={sectionVariant}
-            >
-              {child}
-            </motion.div>
-          </div>
-        );
-      })}
-    </div>
+    <MotionConfig reducedMotion={isMobile ? 'always' : 'user'}>
+      <div className={styles.fullpageContainer} id="fullpage-container">
+        {React.Children.map(children, (child) => {
+          if (!React.isValidElement(child)) return child;
+          return (
+            <div className={styles.section}>
+              {isMobile ? (
+                <div className={styles.sectionContent}>{child}</div>
+              ) : (
+                <motion.div
+                  className={styles.sectionContent}
+                  initial="hidden"
+                  whileInView="visible"
+                  viewport={{ amount: 0.3 }}
+                  variants={sectionVariant}
+                >
+                  {child}
+                </motion.div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </MotionConfig>
   );
 }
