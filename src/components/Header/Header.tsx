@@ -62,7 +62,7 @@ export default function Header({ activeSection }: HeaderProps) {
   };
 
   return (
-    <header className={`${styles.header} ${scrolled ? styles.scrolled : ''}`}>
+    <header className={`${styles.header} ${scrolled ? styles.scrolled : ''} ${menuOpen ? styles.menuOpen : ''}`}>
       <div className={styles.inner}>
         {/* Logo */}
         <Link href="#home" className={styles.logo} aria-label="Portfolio home">
