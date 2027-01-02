@@ -116,26 +116,35 @@
 
   .home {
     min-height: auto;
-    padding-top: calc(var(--header-height) + 2.5rem);
-    padding-bottom: 3.5rem;
+    padding-top: 0;
+    padding-bottom: 2rem;
   }
 
   .inner {
     flex-direction: column;
     text-align: center;
-    gap: var(--spacing-xl);
+    gap: var(--spacing-lg);
   }
 
   .content {
     align-items: center;
+    width: 100%;
+    max-width: 100%;
+    gap: var(--spacing-md);
+  }
+
+  .title {
     text-align: center;
   }
 
   .description {
+    width: 100%;
     max-width: 100%;
+    text-align: justify;
   }
 
   .actions {
+    width: 100%;
     justify-content: center;
   }
 }
